@@ -1,0 +1,41 @@
+name: Monitoreo y Keep Alive Supabase (Ventas Dermas)
+
+on:
+  schedule:
+    # Se ejecuta automáticamente 2 veces por día (06:17 y 18:17 hora Argentina / 09:17 y 21:17 UTC)
+    - cron: '17 9,21 * * *'
+  # Permite ejecutar una prueba manual en cualquier momento desde la pestaña "Actions" de GitHub
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive-check:
+    name: Verificación de disponibilidad (solo lectura)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Ejecutar consultas de solo lectura a Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: node scripts/supabase-keepalive.mjs
+
+      - name: Guardar reporte de disponibilidad (30 días)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-monitoreo-supabase-${{ github.run_number }}
+          path: keepalive-report.json
+          retention-days: 30
+          if-no-files-found: ignore
